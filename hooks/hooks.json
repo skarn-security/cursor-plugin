@@ -27,6 +27,14 @@
         "command": "SKARN_GUARD_LOG=$HOME/.cache/skarn/guard-cursor-audit.jsonl skarn guard --agent cursor --guard-mode audit --strict",
         "timeout": 5
       }
+    ],
+    "preToolUse": [
+      {
+        "type": "command",
+        "command": "SKARN_GUARD_LOG=$HOME/.cache/skarn/guard-cursor-audit.jsonl skarn guard --agent cursor --guard-mode audit",
+        "timeout": 5,
+        "matcher": "Write|Delete"
+      }
     ]
   }
 }

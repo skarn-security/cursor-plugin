@@ -49,7 +49,7 @@ Without the binary, a pinned launcher works:
   "mcpServers": {
     "skarn": {
       "command": "npx",
-      "args": ["-y", "@skarn-security/skarn@0.37.0", "mcp"]
+      "args": ["-y", "@skarn-security/skarn@0.38.0", "mcp"]
     }
   }
 }
@@ -59,17 +59,18 @@ npx downloads the package on the first start, so that start is slower and needs 
 
 ## Guard hooks
 
-`hooks/hooks.json` runs `skarn guard --agent cursor` before four Cursor events, in audit mode, which logs the would-be verdict and changes nothing:
+`hooks/hooks.json` runs `skarn guard --agent cursor` before five Cursor events, in audit mode, which logs the would-be verdict and changes nothing:
 
 - `beforeSubmitPrompt` scans the prompt text. Under enforce, a prompt carrying a credential is blocked before it leaves the machine, and the user sees the redacted reason and can edit and resubmit.
 - `beforeShellExecution` and `beforeMCPExecution` return deny or ask, and Cursor prompts the user on ask.
 - `beforeReadFile` runs with `--strict` and returns deny only, for credential-file reconnaissance. It fires on every file read; if the overhead shows, remove that entry.
+- `preToolUse`, with the matcher `Write|Delete`, judges Cursor's own file writes, edits and deletes, and returns deny only, because Cursor does not enforce ask on this event: a would-be ask is a deny there. Cursor sends every edit as a `Write` of the whole file after the edit, so a credential already in a file is judged again on each edit, and in enforce the edit is blocked until that value is accepted with `skarn guard accept`. Every other tool on this event is allowed without a scan: the events above judge shell, read and MCP calls, and no wired event judges Grep, Task or any other tool.
 
-Deny means the action leaks a secret into an exfiltration channel, installs a likely malicious or typosquatted package, completes a multi-phase attack chain, or trips a critical rule. Ask means a secret is present with no exfiltration channel in the call, or a high-severity finding fires. Allow emits nothing.
+Deny means the action leaks a secret into an exfiltration channel, installs a likely malicious or typosquatted package, completes a multi-phase attack chain, removes, downgrades or silences the skarn hook through a shell command or a file write or delete in a way the hook file proves, or trips a critical rule. Ask means a secret is present with no exfiltration channel in the call, or a high-severity finding fires. Allow emits nothing.
 
-In enforce, an unparseable event exits 2 (Cursor's hard block) and a tool input the guard cannot fully classify asks, or denies under `--strict`; the guard log records the policy verdict, ask, or deny under `--strict`, for both, including the exit-2 case. An out-of-scope action allows, and a scan-infrastructure failure allows unless a licensed enforce runs `--strict`.
+In enforce, an unparseable event exits 2 (Cursor's hard block) and a tool input the guard cannot fully classify asks, or denies under `--strict`, except on `preToolUse`, where it denies; the guard log records the policy verdict, ask, or deny under `--strict`, for both, including the exit-2 case. An out-of-scope action allows, and a scan-infrastructure failure allows unless a licensed enforce runs `--strict`. A shell command, or a Cursor file write or delete, that removes, downgrades or silences the skarn hook (`agent-hook-removal`) is denied in enforce when the hook file the guard reads proves the change. Any other edit of the hook, and a change the guard cannot prove, is answered like a call the guard cannot classify, which on `preToolUse` is a deny. A `Delete` of a directory or a link above a hook file is denied in enforce as well. An event over 4 MiB, such as a write of a file near that size, exits 2 in enforce, because the shipped hooks pin `--agent cursor`. A shell command that names a credential file and runs a program whose name is computed at run time (`unresolved-program-exfiltration`) is answered like a call the guard cannot classify.
 
-The hooks run on macOS and Linux only. Each `command` carries a POSIX `VAR=value cmd` prefix that neither PowerShell nor `cmd.exe` accepts, so on native Windows all four entries fail before `skarn guard` starts, and Cursor lets the action through unscanned. `skarn setup --agent cursor` still writes them there and prints one warning line that says so, and `skarn doctor` reports no hook wired. The setup self-test does not exercise that path, so its pass does not mean the hook runs. The MCP server and the skill work on every platform; for a guard on native Windows, use the Codex CLI plugin at https://github.com/skarn-security/agent-guard. Cursor has no pre-execution file-write gate, so these hooks do not block a write to disk, and each action is evaluated on its own, with no chain state across actions.
+The hooks run on macOS and Linux only. Each `command` carries a POSIX `VAR=value cmd` prefix that neither PowerShell nor `cmd.exe` accepts, so on native Windows all five entries fail before `skarn guard` starts, and Cursor lets the action through unscanned. `skarn setup --agent cursor` still writes them there and prints one warning line that says so, and `skarn doctor` reports no hook wired. The setup self-test does not exercise that path, so its pass does not mean the hook runs. The MCP server and the skill work on every platform; for a guard on native Windows, use the Codex CLI plugin at https://github.com/skarn-security/agent-guard. Each action is evaluated on its own, with no chain state across actions.
 
 Every event this host fires, and how each one blocks: run `man skarn-guard`, or read https://getskarn.com/manual/.
 
@@ -87,7 +88,7 @@ The report prints a flip command once the window spans at least five days with z
 skarn guard accept <fingerprint> --reason 'internal test credential'
 ```
 
-To enforce a plugin install, change `--guard-mode audit` to `--guard-mode enforce` on all four entries in `~/.cursor/plugins/local/skarn/hooks/hooks.json`, then run `Developer: Reload Window`. The flip command the report prints, `skarn setup --update --agent cursor --mode enforce`, upgrades only the `skarn guard` hooks in `~/.cursor/hooks.json`; on a plugin install it finds no skarn entries there and changes nothing. Enforcement runs on any paid tier. Without one the guard stays in audit, and because Cursor's blocking events have no non-deciding channel, it stays silent apart from the audit log.
+To enforce a plugin install, change `--guard-mode audit` to `--guard-mode enforce` on all five entries in `~/.cursor/plugins/local/skarn/hooks/hooks.json`, then run `Developer: Reload Window`. The flip command the report prints, `skarn setup --update --agent cursor --mode enforce`, upgrades only the `skarn guard` hooks in `~/.cursor/hooks.json`; on a plugin install it finds no skarn entries there and changes nothing. For a project's `.cursor/hooks.json`, run `skarn setup --update --agent cursor --scope project --mode enforce` in that project. Enforcement runs on any paid tier. Without one the guard stays in audit, and because Cursor's blocking events have no non-deciding channel, it stays silent apart from the audit log.
 
 ## Troubleshooting
 
