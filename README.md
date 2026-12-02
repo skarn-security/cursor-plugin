@@ -2,6 +2,8 @@
 
 This Cursor plugin carries the `skarn-audit` skill, the pre-execution guard hooks in audit mode, and a declaration for the local `skarn` MCP server. The recall skill is not part of this plugin. The plugin carries no binary and no detection engine; every part of it calls `skarn` from your PATH.
 
+The vendor renamed the editor on November 30, 2026: it is now Grok Build (formerly Cursor). This page says Cursor, the name that the Cursor Marketplace and the `~/.cursor` paths still carry.
+
 ## Install
 
 Install the `skarn` binary first:
@@ -49,7 +51,7 @@ Without the binary, a pinned launcher works:
   "mcpServers": {
     "skarn": {
       "command": "npx",
-      "args": ["-y", "@skarn-security/skarn@0.38.0", "mcp"]
+      "args": ["-y", "@skarn-security/skarn@0.39.0", "mcp"]
     }
   }
 }
