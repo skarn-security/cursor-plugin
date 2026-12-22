@@ -51,7 +51,7 @@ Without the binary, a pinned launcher works:
   "mcpServers": {
     "skarn": {
       "command": "npx",
-      "args": ["-y", "@skarn-security/skarn@1.0.1", "mcp"]
+      "args": ["-y", "@skarn-security/skarn@1.1.0", "mcp"]
     }
   }
 }
